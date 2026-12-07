@@ -2,7 +2,7 @@
 ![Project Screenshot](src/assets/screenshot.png)
 
 
-A Windows tool for remapping the 8BitDo Zero 2’s Bluetooth keyboard mode. It changes the keys the controller sends to paired devices and supports USB flashing, firmware export, and reusable keybind profiles. Sorry, but it's 100% vibe coded. I've tested it with two different Zero 2 controllers and it has worked without issues.
+A Windows tool for remapping the 8BitDo Zero 2’s Bluetooth keyboard mode. It changes the keys the controller sends to paired devices and supports USB flashing, firmware export, and reusable keybind profiles. Sorry, but it's 100% vibe coded. I've tested it with two different Zero 2 controllers and it has worked without issues. Perfect for use with Procreate/Clip Studio on an iPad, assuming you have a Windows PC to flash the controller with.
 
 NB: You will need firmware version 1.06 or 1.08 in order to support key combinations such as Ctrl+Z, Ctrl+Y, Win+Shift+P, etc.
 
