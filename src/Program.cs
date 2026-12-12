@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.IO;
 using System.Linq;
 using System.Reflection;
@@ -25,7 +25,7 @@ internal sealed partial class FirmwareMapperWindow
     private string profilePath;
     private bool populating, busy;
 
-    public FirmwareMapperWindow()
+    public FirmwareMapperWindow(bool monitorUsb = true)
     {
         using (var layout = Assembly.GetExecutingAssembly().GetManifestResourceStream("MainWindow.xaml"))
             window = (Window)XamlReader.Load(layout);
@@ -55,7 +55,8 @@ internal sealed partial class FirmwareMapperWindow
         var localStockFolder = StockFirmwareCatalog.Folder;
         if (Directory.Exists(localStockFolder))
             firmwareDirectory = localStockFolder;
-        StartUsbMonitor();
+        if (monitorUsb)
+            StartUsbMonitor();
         SetFactoryKeys();
     }
 
@@ -138,10 +139,26 @@ internal sealed partial class FirmwareMapperWindow
         return button;
     }
 
+    // Only the picker needs two entries for usage zero. Profiles and firmware
+    // already distinguish a modifier-only report by its nonzero mask.
+    private static readonly KeyChoice ModifierOnly = new KeyChoice("Modifier only", 0);
+    private static readonly KeyChoice[] PickerChoices = KeyboardLayout.Choices.Take(1)
+        .Concat(new[] { ModifierOnly }).Concat(KeyboardLayout.Choices.Skip(1)).ToArray();
+
+    private static bool IsDisabled(KeyChoice key)
+    {
+        return key == null || (key.Usage == 0 && key != ModifierOnly);
+    }
+
+    private KeyBinding BindingFor(KeyChoice key, int index)
+    {
+        return IsDisabled(key) ? new KeyBinding(0) : new KeyBinding(key.Usage, modifierMasks[index]);
+    }
+
     private KeyBinding[] GetBindings()
     {
         return outputKeys.Select((box, index) =>
-            new KeyBinding(((KeyChoice)box.SelectedItem).Usage, modifierMasks[index])).ToArray();
+            BindingFor((KeyChoice)box.SelectedItem, index)).ToArray();
     }
 
     private void SetFactoryKeys()
@@ -154,7 +171,9 @@ internal sealed partial class FirmwareMapperWindow
         populating = true;
         for (int index = 0; index < outputKeys.Length; index++)
         {
-            outputKeys[index].SelectedValue = bindings[index].Usage;
+            var binding = bindings[index];
+            outputKeys[index].SelectedItem = binding.Usage == 0 && binding.Modifiers != 0
+                ? ModifierOnly : KeyboardLayout.Choices.First(key => key.Usage == binding.Usage);
             modifierMasks[index] = bindings[index].Modifiers;
         }
         populating = false;
@@ -172,7 +191,20 @@ internal sealed partial class FirmwareMapperWindow
             string label = String.Join("+", selected);
             modifierButtons[i].Content = mask == 0 ? "Modifiers…" :
                 label.Length > 9 ? selected.Length + " modifiers" : label;
-            modifierButtons[i].IsEnabled = !busy;
+            var key = (KeyChoice)outputKeys[i].SelectedItem;
+            modifierButtons[i].IsEnabled = !busy && !IsDisabled(key);
+            if (IsDisabled(key))
+            {
+                modifierButtons[i].Content = "None";
+                modifierButtons[i].ToolTip = "Disabled sends neither a key nor modifiers.";
+                continue;
+            }
+            if (key == ModifierOnly && mask == 0)
+            {
+                modifierButtons[i].Content = "Choose...";
+                modifierButtons[i].ToolTip = "Choose modifiers. An empty selection saves as Disabled.";
+                continue;
+            }
             modifierButtons[i].ToolTip = mask == 0 ? "Choose modifiers to hold with this key. Firmware export with modifiers requires " +
                 MapperBuild.ModifierFirmware + "." : label;
         }
@@ -183,6 +215,7 @@ internal sealed partial class FirmwareMapperWindow
         saveProfileButton.IsEnabled = !busy;
         importProfileButton.IsEnabled = !busy;
         rows.IsEnabled = !busy;
+        Find<ComboBox>("OrientationPicker").IsEnabled = !busy;
         if (busy)
             return;
         if (needsModifierFirmware)

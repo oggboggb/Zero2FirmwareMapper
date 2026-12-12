@@ -266,6 +266,15 @@
                         <DockPanel Margin="0,0,0,9">
                             <Button x:Name="ResetButton" DockPanel.Dock="Right" Style="{StaticResource Action}"
                                     Content="Reset keys" IsEnabled="False" />
+                            <ComboBox x:Name="OrientationPicker" DockPanel.Dock="Right" Width="196" Height="28"
+                                      Margin="8,0,14,0" Style="{StaticResource KeyPicker}" ItemTemplate="{x:Null}"
+                                      SelectedIndex="0" AutomationProperties.Name="Controller orientation"
+                                      ToolTip="Rotate the view without changing assignments">
+                                <ComboBoxItem Content="Normal" />
+                                <ComboBoxItem Content="Vertical left (90° CCW)" />
+                                <ComboBoxItem Content="Vertical right (90° CW)" />
+                            </ComboBox>
+                            <TextBlock DockPanel.Dock="Right" Text="Orientation" VerticalAlignment="Center" />
                             <TextBlock Text="Controller map" Style="{StaticResource SectionTitle}" VerticalAlignment="Center" />
                         </DockPanel>
                         <Viewbox Stretch="Uniform" StretchDirection="DownOnly" HorizontalAlignment="Center">

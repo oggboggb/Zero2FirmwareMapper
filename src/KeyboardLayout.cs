@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using System.Linq;
 
 internal struct KeyBinding
@@ -79,9 +79,9 @@ internal static class KeyboardLayout
         for (int i = 1; i <= 12; i++)
             keys.Add(new KeyChoice("F" + i, 0x39 + i));
         Add(keys, 0x46, "Print Screen", "Scroll Lock", "Pause");
-        Add(keys, 0x53, "Num Lock", "Keypad /", "Keypad *", "Keypad -", "Keypad +", "Keypad Enter",
-            "Keypad 1", "Keypad 2", "Keypad 3", "Keypad 4", "Keypad 5", "Keypad 6",
-            "Keypad 7", "Keypad 8", "Keypad 9", "Keypad 0", "Keypad .");
+        Add(keys, 0x53, "Num Lock", "Num/", "Num*", "Num-", "Num+", "NumEnter",
+            "Num1", "Num2", "Num3", "Num4", "Num5", "Num6",
+            "Num7", "Num8", "Num9", "Num0", "Num.");
         return keys.ToArray();
     }
 

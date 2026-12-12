@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Linq;
 using System.Reflection;
 using System.Windows;
@@ -10,8 +10,39 @@ using System.Windows.Shapes;
 
 internal sealed partial class FirmwareMapperWindow
 {
-    private const double MappingCardWidth = 176;
+    private const double MappingCardWidth = 208;
     private const double MappingCardHeight = 48;
+
+    // Left and right columns, top to bottom, after a counterclockwise turn.
+    // A clockwise turn reverses both axes. Indices always identify physical buttons.
+    private static readonly int[] VerticalOrder = { 11, 8, 9, 10, 0, 2, 6, 7, 5, 4, 3, 1 };
+    private readonly Action<int, Matrix>[] positionMapping = new Action<int, Matrix>[KeyboardLayout.Buttons.Length];
+
+    private void AddOrientationPicker()
+    {
+        var picker = Find<ComboBox>("OrientationPicker");
+        picker.SelectionChanged += (sender, args) =>
+        {
+            int turn = picker.SelectedIndex == 1 ? -1 : picker.SelectedIndex == 2 ? 1 : 0;
+            var image = Find<Image>("ControllerImage");
+            image.RenderTransformOrigin = new Point(0.5, 0.5);
+            var transform = Matrix.Identity;
+            if (turn != 0)
+            {
+                double scale = (rows.Height - 28) / image.Width;
+                transform.Scale(scale, scale);
+                transform.Rotate(90 * turn);
+            }
+            image.RenderTransform = new MatrixTransform(transform);
+            // Apply the same rotation around the artwork center in canvas coordinates.
+            double cx = Canvas.GetLeft(image) + image.Width / 2;
+            double cy = Canvas.GetTop(image) + image.Height / 2;
+            transform.TranslatePrepend(-cx, -cy);
+            transform.Translate(cx, cy);
+            foreach (var position in positionMapping)
+                position(turn, transform);
+        };
+    }
 
     private void CreateControllerMap()
     {
@@ -24,6 +55,8 @@ internal sealed partial class FirmwareMapperWindow
             illustration.EndInit();
             Find<Image>("ControllerImage").Source = illustration;
         }
+
+        AddOrientationPicker();
 
         // Each marker uses the coordinates of its button on the scaled front view.
         // Indices refer to KeyboardLayout.Buttons and the firmware's report order.
@@ -66,15 +99,18 @@ internal sealed partial class FirmwareMapperWindow
             Style = (Style)window.FindResource("KeyPicker"),
             Height = 25,
             FontSize = 12,
-            ItemsSource = KeyboardLayout.Choices,
-            SelectedValuePath = "Usage"
+            ItemsSource = PickerChoices
         };
         AutomationProperties.SetName(output, name + " output key");
         output.SelectionChanged += (sender, args) =>
         {
             output.ToolTip = output.SelectedItem;
             if (!populating)
+            {
+                if (IsDisabled((KeyChoice)output.SelectedItem))
+                    modifierMasks[index] = 0;
                 UpdateControls();
+            }
         };
         outputKeys[index] = output;
         var modifiers = CreateModifierButton(index);
@@ -143,6 +179,34 @@ internal sealed partial class FirmwareMapperWindow
         Panel.SetZIndex(line, 1);
         Panel.SetZIndex(card, 2);
         Panel.SetZIndex(marker, 3);
+        var originalPoints = line.Points;
+        positionMapping[index] = (turn, transform) =>
+        {
+            Point end = transform.Transform(target);
+            Canvas.SetLeft(marker, end.X - marker.Width / 2);
+            Canvas.SetTop(marker, end.Y - marker.Height / 2);
+            if (turn == 0)
+            {
+                Canvas.SetLeft(card, left);
+                Canvas.SetTop(card, top);
+                line.Points = originalPoints;
+                return;
+            }
+            int slot = Array.IndexOf(VerticalOrder, index);
+            if (turn > 0) slot = VerticalOrder.Length - 1 - slot;
+            bool onRight = slot >= 6;
+            double y = 6 + (slot % 6) * 56;
+            double edge = onRight ? rows.Width - MappingCardWidth : MappingCardWidth;
+            double direction = onRight ? -1 : 1;
+            double mid = y + MappingCardHeight / 2;
+            Canvas.SetLeft(card, onRight ? edge : 0);
+            Canvas.SetTop(card, y);
+            line.Points = new PointCollection
+            {
+                new Point(edge, mid), new Point(edge + direction * 120, mid),
+                new Point(end.X - direction * 18, end.Y), end
+            };
+        };
         rows.Children.Add(line);
         rows.Children.Add(card);
         rows.Children.Add(marker);
